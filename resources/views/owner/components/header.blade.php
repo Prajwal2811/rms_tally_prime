@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
-<!-- Added by HTTrack --><meta http-equiv="content-type" content="text/html;charset=utf-8" /><!-- /Added by HTTrack -->
+<meta http-equiv="content-type" content="text/html;charset=utf-8" />
+
 <head>
    <!-- PAGE TITLE HERE -->
 	<title>
@@ -75,7 +76,7 @@
 
 	<meta charset="utf-8">
 	<meta http-equiv="X-UA-Compatible" content="IE=edge">
-	<meta name="author" content="PrajwalIngole">
+	<meta name="author" content="Prajwal-Ingole">
 	 
 
 	<!-- MOBILE SPECIFIC -->

@@ -19,9 +19,6 @@ Route::group(['prefix' => 'admin'], function() {
 
 		// Tally Integration
 		Route::get('/tally/sync', [TallyController::class, 'syncTallyData'])->name('admin.tally.sync');
-
-
-
 		
 		Route::get('/organizations', [AdminController::class, 'organizations'])->name('admin.organizations.index');
 		// Profile, Settings

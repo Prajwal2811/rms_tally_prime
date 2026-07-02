@@ -496,11 +496,8 @@ class OwnerController extends Controller
 
     public function ledgerVouchers($company, $ledger, $under = null)
     {
-    
         $under   = urldecode($under);
-
         try {
-
             $voucherMappings = VoucherMapping::where('company', $company)
                             ->pluck('mapped_to', 'voucher_type')
                             ->toArray();
@@ -512,8 +509,6 @@ class OwnerController extends Controller
                 $company,
                 $ledger
             );
-
-            // echo "<pre>"; print_r($xml); die;
 
             $xml = preg_replace('/&#(?:0*4);?/i', '', $xml);
             $xml = preg_replace(
@@ -527,13 +522,10 @@ class OwnerController extends Controller
             $xmlObj = simplexml_load_string($xml);
 
             if ($xmlObj === false) {
-
                 $errors = [];
-
                 foreach (libxml_get_errors() as $error) {
                     $errors[] = trim($error->message);
                 }
-
                 return back()->with(
                     'error',
                     'XML Parse Error: ' . implode(', ', $errors)
@@ -541,38 +533,24 @@ class OwnerController extends Controller
             }
 
             $vouchers = [];
-
             $nodes = $xmlObj->xpath(
                 "//*[local-name()='VOUCHER']"
             );
 
             if ($nodes) {
-
                 foreach ($nodes as $voucher) {
-
                     $belongsToLedger = false;
-
                     $particulars = [];
-
                     $ledgerAmount = 0;
-
                     if (isset($voucher->{'ALLLEDGERENTRIES.LIST'})) {
-
                         foreach ($voucher->{'ALLLEDGERENTRIES.LIST'} as $entry) {
-
                             $entryLedger = trim((string)($entry->LEDGERNAME ?? ''));
-
                             $amount = (float)($entry->AMOUNT ?? 0);
-
                             if (strcasecmp($entryLedger, $ledger) === 0) {
-
                                 $belongsToLedger = true;
-
                                 // ADD instead of overwrite
                                 $ledgerAmount += $amount;
-
                             } else {
-
                                 if (!empty($entryLedger)) {
                                     $particulars[] = $entryLedger;
                                 }
@@ -580,19 +558,16 @@ class OwnerController extends Controller
                         }
                     }
 
-                                    if (!$belongsToLedger) {
+                    if (!$belongsToLedger) {
                         continue;
                     }
 
-                                        $debit = 0;
+                    $debit = 0;
                     $credit = 0;
 
                     if ($ledgerAmount < 0) {
-
                         $debit = abs($ledgerAmount);
-
                     } elseif ($ledgerAmount > 0) {
-
                         $credit = abs($ledgerAmount);
                     }
 
@@ -601,23 +576,16 @@ class OwnerController extends Controller
                     $vouchers[] = [
 
                         'date' => (string)($voucher->DATE ?? ''),
-
                         'particulars' => !empty($particulars)
                             ? implode(', ', array_unique($particulars))
                             : (string)($voucher->NARRATION ?? ''),
-
                         'voucher_type' => $voucherType,
-
                         'mapped_type' => trim(
                             $voucherMappings[$voucherType] ?? 'Others'
                         ),
-
                         'voucher_number' => (string)($voucher->VOUCHERNUMBER ?? ''),
-
                         'debit' => $debit,
-
                         'credit' => $credit,
-
                         'master_id' => (string)($voucher->MASTERID ?? ''),
                     ];
                 }
@@ -628,22 +596,19 @@ class OwnerController extends Controller
                 $company,
                 $ledger
             );
-
+            
             $balanceObj = simplexml_load_string($balanceXml);
-
+        
             $openingBalance = 0;
             $closingBalance = 0;
 
             $balanceObj = simplexml_load_string($balanceXml);
 
             if ($balanceObj !== false) {
-
                 if (
                     isset($balanceObj->BODY->DATA->COLLECTION->LEDGER)
                 ) {
-
                     $ledgerData = $balanceObj->BODY->DATA->COLLECTION->LEDGER;
-
                     $openingBalance = (float) (
                         $ledgerData->OPENINGBALANCE ?? 0
                     );
@@ -662,7 +627,6 @@ class OwnerController extends Controller
             });
 
             // Summary
-
             $salesVouchers = collect($vouchers)
                 ->filter(function ($item) {
                     return strtolower(trim($item['mapped_type'])) === 'sales';
@@ -681,7 +645,6 @@ class OwnerController extends Controller
 
             $journalVouchers = collect($vouchers)
                 ->filter(function ($item) {
-
                     return !in_array(
                         strtolower(trim($item['mapped_type'])),
                         [
@@ -702,111 +665,239 @@ class OwnerController extends Controller
                 'receipts' => collect($vouchers)->sum('credit'),
             ];
 
-          if ($under === "Sundry Debtors") {
+           if ($under === "Sundry Debtors") {
+                // Sales Tab - sirf Sales vouchers, debit side
+                $primaryVouchers = collect($vouchers)
+                    ->filter(fn($item) =>
+                        strtolower(trim($item['mapped_type'])) === 'sales'
+                        && ($item['debit'] ?? 0) > 0
+                    )
+                    ->sortByDesc('date')
+                    ->values()
+                    ->toArray();
 
-            // Sales Tab - sirf Sales vouchers, debit side
-            $primaryVouchers = collect($vouchers)
-                ->filter(fn($item) =>
-                    strtolower(trim($item['mapped_type'])) === 'sales'
-                    && ($item['debit'] ?? 0) > 0
-                )
-                ->sortByDesc('date')
-                ->values()
-                ->toArray();
+                // Receipts Tab - saare Credit entries (koi bhi voucher type)
+                $secondaryVouchers = collect($vouchers)
+                    ->filter(fn($item) => ($item['credit'] ?? 0) > 0)
+                    ->sortByDesc('date')
+                    ->values()
+                    ->toArray();
 
-            // Receipts Tab - saare Credit entries (koi bhi voucher type)
-            $secondaryVouchers = collect($vouchers)
-                ->filter(fn($item) => ($item['credit'] ?? 0) > 0)
-                ->sortByDesc('date')
-                ->values()
-                ->toArray();
+                // Others Tab - saare Debit entries jo Sales nahi hain
+                $journalVouchers = collect($vouchers)
+                    ->filter(fn($item) =>
+                        strtolower(trim($item['mapped_type'])) !== 'sales'
+                        && ($item['debit'] ?? 0) > 0
+                    )
+                    ->sortByDesc('date')
+                    ->values()
+                    ->toArray();
 
-            // Others Tab - saare Debit entries jo Sales nahi hain
-            $journalVouchers = collect($vouchers)
-                ->filter(fn($item) =>
-                    strtolower(trim($item['mapped_type'])) !== 'sales'
-                    && ($item['debit'] ?? 0) > 0
-                )
-                ->sortByDesc('date')
-                ->values()
-                ->toArray();
+                $totalSales  = collect($primaryVouchers)->sum('debit');
+                $totalOthers = collect($journalVouchers)->sum('debit');
+                $totalCredit = collect($secondaryVouchers)->sum('credit');
 
-            // Totals
-            $totalSales    = collect($primaryVouchers)->sum('debit');
-            $totalOthers   = collect($journalVouchers)->sum('debit');
-            $totalDebit    = $totalSales + $totalOthers;
-            $totalCredit   = collect($secondaryVouchers)->sum('credit');
-            $pendingAmount = max(0, $totalDebit - $totalCredit);
+                // Oldest first — Others
+                $others = collect($journalVouchers)
+                    ->sortBy('date')
+                    ->values()
+                    ->map(function ($v) {
+                        $v['pending'] = $v['debit'];
+                        return $v;
+                    })
+                    ->toArray();
 
-            $summary = [
-                'sale'     => $totalDebit,
-                'receipts' => $totalCredit,
-                'pending'  => $pendingAmount,
-            ];
+                // Oldest first — Sales
+                $sales = collect($primaryVouchers)
+                    ->sortBy('date')
+                    ->values()
+                    ->map(function ($v) {
+                        $v['pending'] = $v['debit'];
+                        return $v;
+                    })
+                    ->toArray();
 
-            $primaryLabel   = 'Total Debit';
-            $secondaryLabel = 'Total Credit';
+                // Oldest first — Receipts
+                $receipts = collect($secondaryVouchers)
+                    ->sortBy('date')
+                    ->values()
+                    ->toArray();
 
-        } elseif ($under === "Sundry Creditors") {
+                // FIFO allocation: Receipt -> Oldest Others -> Oldest Sales
+                foreach ($receipts as $receipt) {
+                    $amount = $receipt['credit'];
+                    // STEP-1 : Clear Others first (oldest first)
+                    foreach ($others as $index => $other) {
+                        if ($amount <= 0) {
+                            break;
+                        }
+                        if ($other['pending'] <= 0) {
+                            continue;
+                        }
+                        $adjust = min($amount, $other['pending']);
+                        $others[$index]['pending'] -= $adjust;
+                        $amount -= $adjust;
+                    }
 
-            // Purchase Tab - sirf Purchase vouchers, credit side
-            $primaryVouchers = collect($vouchers)
-                ->filter(fn($item) =>
-                    strtolower(trim($item['mapped_type'])) === 'purchase'
-                    && ($item['credit'] ?? 0) > 0
-                )
-                ->sortByDesc('date')
-                ->values()
-                ->toArray();
+                    // STEP-2 : Clear Sales (oldest first)
+                    foreach ($sales as $index => $sale) {
+                        if ($amount <= 0) {
+                            break;
+                        }
 
-            // Payments Tab - saare Debit entries (koi bhi voucher type)
-            $secondaryVouchers = collect($vouchers)
-                ->filter(fn($item) => ($item['debit'] ?? 0) > 0)
-                ->sortByDesc('date')
-                ->values()
-                ->toArray();
+                        if ($sale['pending'] <= 0) {
+                            continue;
+                        }
 
-            // Others Tab - saare Credit entries jo Purchase nahi hain
-            $journalVouchers = collect($vouchers)
-                ->filter(fn($item) =>
-                    strtolower(trim($item['mapped_type'])) !== 'purchase'
-                    && ($item['credit'] ?? 0) > 0
-                )
-                ->sortByDesc('date')
-                ->values()
-                ->toArray();
+                        $adjust = min($amount, $sale['pending']);
+                        $sales[$index]['pending'] -= $adjust;
+                        $amount -= $adjust;
+                    }
+                }
 
-            // Totals
-            $totalPurchase = collect($primaryVouchers)->sum('credit');
-            $totalOthers   = collect($journalVouchers)->sum('credit');
-            $totalCredit   = $totalPurchase + $totalOthers;
-            $totalDebit    = collect($secondaryVouchers)->sum('debit');
-            $pendingAmount = max(0, $totalCredit - $totalDebit);
+                $pendingAmount =
+                    array_sum(array_column($others, 'pending'))
+                    +
+                    array_sum(array_column($sales, 'pending'));
 
-            $summary = [
-                'sale'     => $totalCredit,
-                'receipts' => $totalDebit,
-                'pending'  => $pendingAmount,
-            ];
 
-            $primaryLabel   = 'Total Credit';
-            $secondaryLabel = 'Total Debit';
+                if ($totalCredit >= ($totalSales + $totalOthers)) {
+                    $pendingAmount = 0;
+                }
 
-        } else {
+                $totalDebit = $totalSales + $totalOthers;
+                
+                $summary = [
+                    'sale'     => $totalDebit,
+                    'receipts' => $totalCredit,
+                    'pending'  => $pendingAmount,
+                ];
 
-            $primaryVouchers   = [];
-            $secondaryVouchers = [];
-            $journalVouchers   = [];
-            $primaryLabel      = 'Primary';
-            $secondaryLabel    = 'Secondary';
+                $primaryLabel   = 'Total Debit';
+                $secondaryLabel = 'Total Credit';
 
-            $summary = [
-                'sale'     => 0,
-                'receipts' => 0,
-                'pending'  => 0,
-            ];
-        }
- 
+                $primaryVouchers = $sales;
+                $journalVouchers = $others;
+
+            } elseif ($under === "Sundry Creditors") {
+                // Purchase Tab - sirf Purchase vouchers, credit side
+                $primaryVouchers = collect($vouchers)
+                    ->filter(fn($item) =>
+                        strtolower(trim($item['mapped_type'])) === 'purchase'
+                        && ($item['credit'] ?? 0) > 0
+                    )
+                    ->sortByDesc('date')
+                    ->values()
+                    ->toArray();
+
+                // Payments Tab - saare Debit entries (koi bhi voucher type)
+                $secondaryVouchers = collect($vouchers)
+                    ->filter(fn($item) => ($item['debit'] ?? 0) > 0)
+                    ->sortByDesc('date')
+                    ->values()
+                    ->toArray();
+
+                // Others Tab - saare Credit entries jo Purchase nahi hain
+                $journalVouchers = collect($vouchers)
+                    ->filter(fn($item) =>
+                        strtolower(trim($item['mapped_type'])) !== 'purchase'
+                        && ($item['credit'] ?? 0) > 0
+                    )
+                    ->sortByDesc('date')
+                    ->values()
+                    ->toArray();
+
+                $totalPurchase = collect($primaryVouchers)->sum('credit');
+                $totalOthers   = collect($journalVouchers)->sum('credit');
+                $totalDebit    = collect($secondaryVouchers)->sum('debit');
+
+                // Oldest first — Others
+                $others = collect($journalVouchers)
+                    ->sortBy('date')
+                    ->values()
+                    ->map(function ($v) {
+                        $v['pending'] = $v['credit'];
+                        return $v;
+                    });
+
+                // Oldest first — Purchases
+                $purchases = collect($primaryVouchers)
+                    ->sortBy('date')
+                    ->values()
+                    ->map(function ($v) {
+                        $v['pending'] = $v['credit'];
+                        return $v;
+                    });
+
+                // Oldest first — Payments
+                $payments = collect($secondaryVouchers)
+                    ->sortBy('date')
+                    ->values();
+
+                // FIFO allocation: Payment -> Oldest Others -> Oldest Purchases
+                foreach ($payments as $payment) {
+                    $amount = $payment['debit'];
+                    // STEP-1 : Clear Others first (oldest first)
+                    foreach ($others as &$other) {
+                        if ($amount <= 0) {
+                            break;
+                        }
+                        if ($other['pending'] <= 0) {
+                            continue;
+                        }
+                        $adjust = min($amount, $other['pending']);
+                        $other['pending'] -= $adjust;
+                        $amount -= $adjust;
+                    }
+
+                    // STEP-2 : Clear Purchases (oldest first)
+                    foreach ($purchases as &$purchase) {
+                        if ($amount <= 0) {
+                            break;
+                        }
+                        if ($purchase['pending'] <= 0) {
+                            continue;
+                        }
+                        $adjust = min($amount, $purchase['pending']);
+                        $purchase['pending'] -= $adjust;
+                        $amount -= $adjust;
+                    }
+                }
+
+                $pendingAmount =
+                    collect($others)->sum('pending')
+                    +
+                    collect($purchases)->sum('pending');
+
+                if ($totalDebit >= ($totalPurchase + $totalOthers)) {
+                    $pendingAmount = 0;
+                }
+
+                $totalCredit = $totalPurchase + $totalOthers;
+                $summary = [
+                    'sale'     => $totalCredit,
+                    'receipts' => $totalDebit,
+                    'pending'  => $pendingAmount,
+                ];
+
+                $primaryLabel   = 'Total Credit';
+                $secondaryLabel = 'Total Debit';
+
+                $primaryVouchers = $purchases->toArray();
+                $journalVouchers = $others->toArray();
+            } else {
+                $primaryVouchers   = [];
+                $secondaryVouchers = [];
+                $journalVouchers   = [];
+                $primaryLabel      = 'Primary';
+                $secondaryLabel    = 'Secondary';
+
+                $summary = [
+                    'sale'     => 0,
+                    'receipts' => 0,
+                    'pending'  => 0,
+                ];
+            }
 
             return view(
                 'owner.tally.ledger-vouchers',
@@ -829,7 +920,6 @@ class OwnerController extends Controller
             );
 
         } catch (\Throwable $e) {
-
             \Log::error(
                 'Ledger Voucher Error',
                 [
