@@ -11,7 +11,7 @@ return new class extends Migration
         Schema::create('rms_collectors', function (Blueprint $table) {
             $table->id();
 
-            $table->unsignedBigInteger('accountant_id');
+            $table->unsignedBigInteger('accountant_id')->nullable();
 
             $table->string('name');
             $table->string('email')->unique();

@@ -83,14 +83,19 @@ class CollectorSeeder extends Seeder
         ];
 
         foreach ($collectors as $collector) {
+            // 70% chance assigned, 30% chance blank — apne hisaab se ratio adjust kar lena
+            $accountantId = (rand(1, 100) <= 70)
+                ? $accountants[array_rand($accountants)]
+                : null;
+
             Collector::create([
-                'accountant_id' => $accountants[array_rand($accountants)],
+                'accountant_id' => $accountantId,
                 'name' => $collector['name'],
                 'email' => $collector['email'],
                 'phone' => $collector['phone'],
                 'address' => $collector['address'],
                 'password' => Hash::make('password123'),
-                'pass' =>  'password123',
+                'pass' => 'password123',
                 'status' => 'active',
             ]);
         }

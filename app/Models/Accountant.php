@@ -12,6 +12,7 @@ class Accountant extends Model
     protected $table = 'rms_accountants';
 
     protected $fillable = [
+        'owner_id',
         'name',
         'email',
         'phone',

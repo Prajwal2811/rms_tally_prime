@@ -76,15 +76,19 @@ Route::prefix('owner')->middleware(['auth:owner', 'owner.subscription'])->group(
         Route::get('/collectors-create', [OwnerController::class, 'createCollector'])->name('owner.collectors.create');
         Route::post('/collectors-store', [OwnerController::class, 'storeCollector'])->name('owner.collectors.store');
         Route::post('/collectors/change-status', [OwnerController::class, 'changeStatusCollector'])->name('owner.collectors.changeStatus');
-        Route::post('/collectors/{id}',[OwnerController::class, 'updateCollector'])->name('owner.collectors.update');
 
+        // 👇 Ye pehle hona chahiye
+        Route::post('/collectors/assign-accountant', [OwnerController::class, 'assignAccountant'])->name('owner.collectors.assignAccountant');
+
+        // 👇 Wildcard route sabse last me
+        Route::post('/collectors/{id}',[OwnerController::class, 'updateCollector'])->name('owner.collectors.update');
 
 
         // Tally Dashboard
         Route::get('/tally/dashboard', [OwnerController::class, 'company'])->name('owner.tally.dashboard');
 
         // Sync all data from tally prime
-        Route::get('/tally/sync-all', [OwnerController::class, 'syncAll'])->name('owner.tally.sync-all');
+        Route::post('/tally/sync-all', [OwnerController::class, 'syncAll'])->name('owner.tally.sync-all');
 
         Route::get('/tally/company/{company}',[OwnerController::class, 'companyDetails'])->name('owner.tally.company.details');
 
@@ -118,7 +122,23 @@ Route::prefix('owner')->middleware(['auth:owner', 'owner.subscription'])->group(
 
         Route::post('/voucher-mappings/save', [OwnerController::class, 'saveVoucherMappings'])->name('owner.voucher-mappings.save');
 
-            
+       
+
+
+
+
+        Route::get(
+            '/tally/company/{company}/ledgers-assign',
+            [OwnerController::class, 'asignLedgers']
+        )->name('owner.tally.company.ledgers-assign');
+
+        Route::post('/owner/assign-collectors', [OwnerController::class, 'assignLedgers'])->name('owner.assign.collectors');
+
+
+
+
+
+
         // Ledgers
         Route::get('/ledgers-list', [OwnerController::class, 'ledgers'])->name('owner.ledgers.index');
 

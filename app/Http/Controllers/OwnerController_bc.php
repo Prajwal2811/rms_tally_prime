@@ -616,5 +616,22 @@ class OwnerController extends Controller
             );
         }
     }
+
+
+
+
+
+
+
+
+
+
+
+    public function assignLedger()
+    {
+        $accountants = Accountant::all();
+        return view('owner.accountant.accountants-list', compact('accountants'));
+    
+    }
     
 }

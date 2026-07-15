@@ -17,54 +17,15 @@ class AccountantSeeder extends Seeder
                 'phone' => '9876543210',
             ],
             [
-                'name' => 'Rahul Sharma',
+                'name' => 'John Doe',
                 'email' => 'accountant2@test.com',
-                'phone' => '9876543211',
-            ],
-            [
-                'name' => 'Priya Verma',
-                'email' => 'accountant3@test.com',
-                'phone' => '9876543212',
-            ],
-            [
-                'name' => 'Amit Patel',
-                'email' => 'accountant4@test.com',
-                'phone' => '9876543213',
-            ],
-            [
-                'name' => 'Sneha Joshi',
-                'email' => 'accountant5@test.com',
-                'phone' => '9876543214',
-            ],
-            [
-                'name' => 'Vikram Singh',
-                'email' => 'accountant6@test.com',
-                'phone' => '9876543215',
-            ],
-            [
-                'name' => 'Pooja Gupta',
-                'email' => 'accountant7@test.com',
-                'phone' => '9876543216',
-            ],
-            [
-                'name' => 'Karan Mehta',
-                'email' => 'accountant8@test.com',
-                'phone' => '9876543217',
-            ],
-            [
-                'name' => 'Neha Kulkarni',
-                'email' => 'accountant9@test.com',
-                'phone' => '9876543218',
-            ],
-            [
-                'name' => 'Rohit Deshmukh',
-                'email' => 'accountant10@test.com',
-                'phone' => '9876543219',
+                'phone' => '1234567890',
             ],
         ];
 
         foreach ($accountants as $accountant) {
             Accountant::create([
+                'owner_id' => 1,
                 'name' => $accountant['name'],
                 'email' => $accountant['email'],
                 'phone' => $accountant['phone'],

@@ -98,7 +98,7 @@
 
 								@forelse($companies as $company)
 
-									<div class="col-xl-4 col-lg-6 mb-4">
+									<div class="col-xl-6 col-lg-6 mb-4">
 
 										<div class="card shadow-sm border-0 h-100">
 
@@ -130,20 +130,22 @@
 
 											<div class="card-footer bg-light">
 
-												{{-- <a href="{{ route('owner.tally.company.details', urlencode($company['name'])) }}" class="btn btn-sm btn-primary">
-													<i class="fas fa-eye"></i>
-													View Details
-												</a> --}}
-
-												<a href="{{ route('owner.tally.company.ledgers', urlencode($company['name'])) }}" class="btn btn-sm btn-success">
-													<i class="fas fa-file-invoice"></i>
+												<a href="{{ route('owner.tally.company.ledgers', urlencode($company['name'])) }}"
+												class="btn btn-sm btn-primary">
+													<i class="fas fa-book"></i>
 													Ledgers
 												</a>
 
-
-												<a href="{{ route('owner.tally.voucher.mappings', urlencode($company['name'])) }}" class="btn btn-sm btn-dark">
-													<i class="fas fa-file-invoice"></i>
+												<a href="{{ route('owner.tally.voucher.mappings', urlencode($company['name'])) }}"
+												class="btn btn-sm btn-warning text-dark">
+													<i class="fas fa-random"></i>
 													Voucher Mapping
+												</a>
+
+												<a href="{{ route('owner.tally.company.ledgers-assign', urlencode($company['name'])) }}"
+												class="btn btn-sm btn-info text-white">
+													<i class="fas fa-link"></i>
+													Ledger Assign
 												</a>
 
 											</div>
@@ -179,7 +181,7 @@
 
 									$.ajax({
 										url: "{{ route('owner.tally.sync-all') }}",
-										type: "GET",
+										type: "POST",
 										data: {
 											_token: "{{ csrf_token() }}"
 										},

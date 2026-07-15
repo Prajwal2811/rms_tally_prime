@@ -135,12 +135,27 @@ class TallyService
         );
     }
 
-    public function getLedgerVouchers(string $company, string $ledgerName)
-    {
-        $company = htmlspecialchars($company, ENT_XML1);
-        $ledgerName = htmlspecialchars($ledgerName, ENT_XML1);
+    public function getLedgerVouchers(
+            string $company,
+            string $ledgerName,
+            $fromDate = null,
+            $toDate = null
+        ) {
+            $company = htmlspecialchars($company, ENT_XML1);
+            $ledgerName = htmlspecialchars($ledgerName, ENT_XML1);
 
-        $xml = <<<XML
+            $dateFilter = '';
+
+            if ($fromDate && $toDate) {
+                $dateFilter = <<<XML
+            <SYSTEM TYPE="Formulae" NAME="DateFilter"><![CDATA[
+                \$\$IsBetween:\$Date:"{$fromDate}":"{$toDate}"
+
+            ]]></SYSTEM>
+            XML;
+                }
+
+                $xml = <<<XML
             <ENVELOPE>
                 <HEADER>
                     <VERSION>1</VERSION>
@@ -161,8 +176,8 @@ class TallyService
                             <TDLMESSAGE>
 
                                 <COLLECTION NAME="Ledger Vouchers">
-
                                     <TYPE>Voucher</TYPE>
+                                    <FILTERS>DateFilter</FILTERS>
 
                                     <FETCH>
                                         DATE,
@@ -179,18 +194,18 @@ class TallyService
 
                                 </COLLECTION>
 
+                                {$dateFilter}
+
                             </TDLMESSAGE>
                         </TDL>
 
                     </DESC>
                 </BODY>
             </ENVELOPE>
-        XML;
+            XML;
 
-
-        return $this->request($xml);
-    }
-
+                return $this->request($xml);
+            }
 
     public function getLedgerDetails($company, $ledgerName)
     {

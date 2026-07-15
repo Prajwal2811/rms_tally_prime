@@ -57,151 +57,149 @@
                                     {{ count($ledgers) }}
                                 </span>
                             </div>
-                           <div class="card-body">
-                            <ul class="nav nav-pills mb-4" id="ledgerTabs" role="tablist">
-                                <li class="nav-item me-2">
-                                    <button class="nav-link active"
-                                        data-bs-toggle="pill"
-                                        data-bs-target="#debtors-tab">
-                                        Sundry Debtors
-                                        ({{ collect($ledgers)->where('under', 'Sundry Debtors')->count() }})
-                                    </button>
-                                </li>
+                            <div class="card-body">
+                            <input type="text" value="{{  $company }}" hidden>
+                                <ul class="nav nav-pills mb-4" id="ledgerTabs" role="tablist">
+                                    <li class="nav-item me-2">
+                                        <button class="nav-link active"
+                                            data-bs-toggle="pill"
+                                            data-bs-target="#debtors-tab">
+                                            Sundry Debtors
+                                            ({{ collect($ledgers)->where('under', 'Sundry Debtors')->count() }})
+                                        </button>
+                                    </li>
 
-                                <li class="nav-item me-2">
-                                    <button class="nav-link"
-                                        data-bs-toggle="pill"
-                                        data-bs-target="#creditors-tab">
-                                        Sundry Creditors
-                                        ({{ collect($ledgers)->where('under', 'Sundry Creditors')->count() }})
-                                    </button>
-                                </li>
+                                    <li class="nav-item me-2">
+                                        <button class="nav-link"
+                                            data-bs-toggle="pill"
+                                            data-bs-target="#creditors-tab">
+                                            Sundry Creditors
+                                            ({{ collect($ledgers)->where('under', 'Sundry Creditors')->count() }})
+                                        </button>
+                                    </li>
 
-                            </ul>
+                                </ul>
 
-                            <div class="tab-content">
+                                <div class="tab-content">
+                                    <!-- Debtors -->
+                                    <div class="tab-pane fade show active" id="debtors-tab">
+                                        <div class="table-responsive">
+                                            <table id="example11" class="display" style="min-width: 845px">
+                                                <thead>
+                                                    <tr>
+                                                        <th>Sr.No</th>
+                                                        <th>Ledger Name</th>
+                                                        <th>Action</th>
+                                                    </tr>
+                                                </thead>
 
-                                <!-- Debtors -->
-                                <div class="tab-pane fade show active" id="debtors-tab">
+                                                <tbody>
 
-                                    <div class="table-responsive">
-                                         <table id="example11" class="display" style="min-width: 845px">
-                                            <thead>
-                                                <tr>
-                                                    <th>Sr.No</th>
-                                                    <th>Ledger Name</th>
-                                                    <th>Action</th>
-                                                </tr>
-                                            </thead>
+                                                    @php $i = 1; @endphp
 
-                                            <tbody>
+                                                    @forelse($ledgers as $ledger)
 
-                                                @php $i = 1; @endphp
+                                                        @if(($ledger['under'] ?? '') == 'Sundry Debtors')
 
-                                                @forelse($ledgers as $ledger)
+                                                            <tr>
+                                                                <td>{{ $i++ }}</td>
 
-                                                    @if(($ledger['under'] ?? '') == 'Sundry Debtors')
+                                                                <td>{{ $ledger['name'] }}</td>
+
+                                                                <td>
+                                                                    <a href="{{ route(
+                                                                        'owner.tally.ledger.vouchers',
+                                                                        [
+                                                                            'company' => urlencode($company),
+                                                                            'ledger'  => urlencode($ledger['name']),
+                                                                            'under'   => urlencode($ledger['under'] ?? '')
+                                                                        ]
+                                                                    ) }}"
+                                                                    class="btn btn-primary btn-sm">
+                                                                        View Vouchers
+                                                                    </a>
+                                                                </td>
+                                                            </tr>
+
+                                                        @endif
+
+                                                    @empty
 
                                                         <tr>
-                                                            <td>{{ $i++ }}</td>
-
-                                                            <td>{{ $ledger['name'] }}</td>
-
-                                                            <td>
-                                                                <a href="{{ route(
-                                                                    'owner.tally.ledger.vouchers',
-                                                                    [
-                                                                        'company' => urlencode($company),
-                                                                        'ledger'  => urlencode($ledger['name']),
-                                                                        'under'   => urlencode($ledger['under'] ?? '')
-                                                                    ]
-                                                                ) }}"
-                                                                class="btn btn-primary btn-sm">
-                                                                    View Vouchers
-                                                                </a>
+                                                            <td colspan="3" class="text-center">
+                                                                No Debtors Found
                                                             </td>
                                                         </tr>
 
-                                                    @endif
+                                                    @endforelse
 
-                                                @empty
+                                                </tbody>
+                                            </table>
+                                        </div>
 
-                                                    <tr>
-                                                        <td colspan="3" class="text-center">
-                                                            No Debtors Found
-                                                        </td>
-                                                    </tr>
-
-                                                @endforelse
-
-                                            </tbody>
-                                        </table>
                                     </div>
 
-                                </div>
+                                    <!-- Creditors -->
+                                    <div class="tab-pane fade" id="creditors-tab">
 
-                                <!-- Creditors -->
-                                <div class="tab-pane fade" id="creditors-tab">
+                                        <div class="table-responsive">
+                                            <table id="example12" class="display" style="min-width: 845px">
+                                                <thead>
+                                                    <tr>
+                                                        <th>Sr.No</th>
+                                                        <th>Ledger Name</th>
+                                                        <th>Action</th>
+                                                    </tr>
+                                                </thead>
 
-                                    <div class="table-responsive">
-                                         <table id="example12" class="display" style="min-width: 845px">
-                                            <thead>
-                                                <tr>
-                                                    <th>Sr.No</th>
-                                                    <th>Ledger Name</th>
-                                                    <th>Action</th>
-                                                </tr>
-                                            </thead>
+                                                <tbody>
 
-                                            <tbody>
+                                                    @php $j = 1; @endphp
 
-                                                @php $j = 1; @endphp
+                                                    @forelse($ledgers as $ledger)
 
-                                                @forelse($ledgers as $ledger)
+                                                        @if(($ledger['under'] ?? '') == 'Sundry Creditors')
 
-                                                    @if(($ledger['under'] ?? '') == 'Sundry Creditors')
+                                                            <tr>
+                                                                <td>{{ $j++ }}</td>
+
+                                                                <td>{{ $ledger['name'] }}</td>
+
+                                                                <td>
+                                                                    <a href="{{ route(
+                                                                        'owner.tally.ledger.vouchers',
+                                                                        [
+                                                                            'company' => urlencode($company),
+                                                                            'ledger'  => urlencode($ledger['name']),
+                                                                            'under'   => urlencode($ledger['under'] ?? '')
+                                                                        ]
+                                                                    ) }}"
+                                                                    class="btn btn-primary btn-sm">
+                                                                        View Vouchers
+                                                                    </a>
+                                                                </td>
+                                                            </tr>
+
+                                                        @endif
+
+                                                    @empty
 
                                                         <tr>
-                                                            <td>{{ $j++ }}</td>
-
-                                                            <td>{{ $ledger['name'] }}</td>
-
-                                                            <td>
-                                                                <a href="{{ route(
-                                                                    'owner.tally.ledger.vouchers',
-                                                                    [
-                                                                        'company' => urlencode($company),
-                                                                        'ledger'  => urlencode($ledger['name']),
-                                                                        'under'   => urlencode($ledger['under'] ?? '')
-                                                                    ]
-                                                                ) }}"
-                                                                class="btn btn-primary btn-sm">
-                                                                    View Vouchers
-                                                                </a>
+                                                            <td colspan="3" class="text-center">
+                                                                No Creditors Found
                                                             </td>
                                                         </tr>
 
-                                                    @endif
+                                                    @endforelse
 
-                                                @empty
+                                                </tbody>
+                                            </table>
+                                        </div>
 
-                                                    <tr>
-                                                        <td colspan="3" class="text-center">
-                                                            No Creditors Found
-                                                        </td>
-                                                    </tr>
-
-                                                @endforelse
-
-                                            </tbody>
-                                        </table>
                                     </div>
 
                                 </div>
-
                             </div>
-
-                        </div>
                         </div>
                     </div>
 				</div>

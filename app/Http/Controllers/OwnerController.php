@@ -3,15 +3,16 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
-use Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use App\Models\Owner;
 use App\Models\VoucherMapping;
 use App\Models\Accountant;
 use App\Models\Collector;
+use App\Models\LedgerCollector;
 use Illuminate\Support\Facades\Hash;
 use App\Services\TallyService;
+use Illuminate\Support\Facades\Auth;
 
 class OwnerController extends Controller
 {
@@ -174,6 +175,7 @@ class OwnerController extends Controller
 
 
         $accountant = Accountant::create([
+            'owner_id' => auth('owner')->user()->id,
             'name' => $request->name,
             'email' => $request->email,
             'phone' => $request->phone,
@@ -225,7 +227,7 @@ class OwnerController extends Controller
     {
         $collectors = Collector::select('rms_accountants.*', 'rms_collectors.*', 'rms_accountants.name as accountant_name')
             ->from('rms_collectors')
-            ->join('rms_accountants', 'rms_collectors.accountant_id', '=', 'rms_accountants.id')
+            ->leftJoin('rms_accountants', 'rms_collectors.accountant_id', '=', 'rms_accountants.id')
             ->get();
         // echo "<pre>"; print_r($collectors); die;
         return view('owner.collectors.collectors-list', compact('collectors'));
@@ -266,6 +268,23 @@ class OwnerController extends Controller
             ->with('success', 'Collector created successfully!');
     }
 
+
+    public function assignAccountant(Request $request)
+    {
+
+        $request->validate([
+            'accountant_id' => 'required|exists:rms_accountants,id',
+            'collector_ids' => 'required|string',
+        ]);
+
+        $collectorIds = explode(',', $request->collector_ids);
+
+        Collector::whereIn('id', $collectorIds)->update([
+            'accountant_id' => $request->accountant_id,
+        ]);
+
+        return redirect()->back()->with('success', 'Accountant assigned successfully.');
+    }
 
     public function changeStatusCollector(Request $request)
     {
@@ -376,19 +395,6 @@ class OwnerController extends Controller
 
 
 
-
-
-    public function ledgers(Request $request)
-    {
-        $company = $request->company;
-
-        $xml = $this->tally->getLedgers($company);
-
-        dd($xml);
-    }
-
-
-
     public function syncAll()
     {
         try {
@@ -428,86 +434,102 @@ class OwnerController extends Controller
 
 
 
-  public function companyLedgers($company)
-{
-    try {
+    public function companyLedgers($company)
+    {
+        try {
 
-        $company = urldecode($company);
+            $company = urldecode($company);
 
-        $xml = $this->tally->getLedgers($company);
+            $xml = $this->tally->getLedgers($company);
 
-        // Remove invalid XML entities like &#4;
-        $xml = preg_replace('/&#x?0*4;?/i', '', $xml);
-        $xml = preg_replace('/&#[0-8];|&#1[0-9];|&#2[0-9];|&#3[0-1];/', '', $xml);
+            // Remove invalid XML entities like &#4;
+            $xml = preg_replace('/&#x?0*4;?/i', '', $xml);
+            $xml = preg_replace('/&#[0-8];|&#1[0-9];|&#2[0-9];|&#3[0-1];/', '', $xml);
 
-        // Remove control characters
-        $xml = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', $xml);
+            // Remove control characters
+            $xml = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', $xml);
 
-        libxml_use_internal_errors(true);
+            libxml_use_internal_errors(true);
 
-        $xmlObj = simplexml_load_string($xml);
+            $xmlObj = simplexml_load_string($xml);
 
-        if ($xmlObj === false) {
-            foreach (libxml_get_errors() as $error) {
-                dump($error->message);
+            if ($xmlObj === false) {
+                foreach (libxml_get_errors() as $error) {
+                    dump($error->message);
+                }
             }
-        }
 
-        $xmlObj = simplexml_load_string($xml);
+            $xmlObj = simplexml_load_string($xml);
 
-        $ledgers = [];
+            $ledgers = [];
 
-        if ($xmlObj) {
+            if ($xmlObj) {
 
-            $nodes = $xmlObj->xpath("//*[local-name()='LEDGER']");
+                $nodes = $xmlObj->xpath("//*[local-name()='LEDGER']");
 
-            if ($nodes) {
+                if ($nodes) {
 
-                foreach ($nodes as $ledger) {
+                    foreach ($nodes as $ledger) {
 
-                    $name  = (string)($ledger['NAME'] ?? '');
-                    $under = (string)($ledger->PARENT ?? '');
+                        $name = (string) ($ledger['NAME'] ?? '');
+                        $under = (string) ($ledger->PARENT ?? '');
 
-                    // Sirf Sundry Debtors aur Sundry Creditors
-                    if (
-                        in_array(
-                            trim($under),
-                            ['Sundry Debtors', 'Sundry Creditors']
-                        )
-                    ) {
-                        $ledgers[] = [
-                            'name'  => $name,
-                            'under' => $under,
-                        ];
+                        // Sirf Sundry Debtors aur Sundry Creditors
+                        if (
+                            in_array(
+                                trim($under),
+                                ['Sundry Debtors', 'Sundry Creditors']
+                            )
+                        ) {
+                            $ledgers[] = [
+                                'name' => $name,
+                                'under' => $under,
+                            ];
+                        }
                     }
                 }
             }
+
+            return view(
+                'owner.tally.ledgers',
+                compact('company', 'ledgers')
+            );
+
+        } catch (\Exception $e) {
+            dd($e->getMessage());
+        }
+    }
+
+
+
+    public function ledgerVouchers(Request $request, $company, $ledger, $under = null)
+    {
+        $fy = $request->get('fy', 'current');
+
+        $currentYear = now()->month >= 4 ? now()->year : now()->year - 1;
+
+        if ($fy == 'current') {
+            $fromDate = $currentYear . "0401";
+            $toDate = ($currentYear + 1) . "0331";
+        } else {
+            $fromDate = ($currentYear - 1) . "0401";
+            $toDate = $currentYear . "0331";
         }
 
-        return view(
-            'owner.tally.ledgers',
-            compact('company', 'ledgers')
-        );
-
-    } catch (\Exception $e) {
-        dd($e->getMessage());
-    }
-}
-
-    public function ledgerVouchers($company, $ledger, $under = null)
-    {
-        $under   = urldecode($under);
+        $under = urldecode($under);
         try {
             $voucherMappings = VoucherMapping::where('company', $company)
-                            ->pluck('mapped_to', 'voucher_type')
-                            ->toArray();
+                ->pluck('mapped_to', 'voucher_type')
+                ->toArray();
 
             $company = urldecode($company);
-            $ledger  = urldecode($ledger);
+            $ledger = urldecode($ledger);
 
             $xml = $this->tally->getLedgerVouchers(
                 $company,
-                $ledger
+                $ledger,
+                $fromDate,
+                $toDate
             );
 
             $xml = preg_replace('/&#(?:0*4);?/i', '', $xml);
@@ -533,9 +555,7 @@ class OwnerController extends Controller
             }
 
             $vouchers = [];
-            $nodes = $xmlObj->xpath(
-                "//*[local-name()='VOUCHER']"
-            );
+            $nodes = $xmlObj->xpath("//*[local-name()='VOUCHER']");
 
             if ($nodes) {
                 foreach ($nodes as $voucher) {
@@ -544,8 +564,8 @@ class OwnerController extends Controller
                     $ledgerAmount = 0;
                     if (isset($voucher->{'ALLLEDGERENTRIES.LIST'})) {
                         foreach ($voucher->{'ALLLEDGERENTRIES.LIST'} as $entry) {
-                            $entryLedger = trim((string)($entry->LEDGERNAME ?? ''));
-                            $amount = (float)($entry->AMOUNT ?? 0);
+                            $entryLedger = trim((string) ($entry->LEDGERNAME ?? ''));
+                            $amount = (float) ($entry->AMOUNT ?? 0);
                             if (strcasecmp($entryLedger, $ledger) === 0) {
                                 $belongsToLedger = true;
                                 // ADD instead of overwrite
@@ -571,22 +591,22 @@ class OwnerController extends Controller
                         $credit = abs($ledgerAmount);
                     }
 
-                    $voucherType = trim((string)($voucher->VOUCHERTYPENAME ?? ''));
+                    $voucherType = trim((string) ($voucher->VOUCHERTYPENAME ?? ''));
 
                     $vouchers[] = [
 
-                        'date' => (string)($voucher->DATE ?? ''),
+                        'date' => (string) ($voucher->DATE ?? ''),
                         'particulars' => !empty($particulars)
                             ? implode(', ', array_unique($particulars))
-                            : (string)($voucher->NARRATION ?? ''),
+                            : (string) ($voucher->NARRATION ?? ''),
                         'voucher_type' => $voucherType,
                         'mapped_type' => trim(
                             $voucherMappings[$voucherType] ?? 'Others'
                         ),
-                        'voucher_number' => (string)($voucher->VOUCHERNUMBER ?? ''),
+                        'voucher_number' => (string) ($voucher->VOUCHERNUMBER ?? ''),
                         'debit' => $debit,
                         'credit' => $credit,
-                        'master_id' => (string)($voucher->MASTERID ?? ''),
+                        'master_id' => (string) ($voucher->MASTERID ?? ''),
                     ];
                 }
             }
@@ -596,9 +616,9 @@ class OwnerController extends Controller
                 $company,
                 $ledger
             );
-            
+
             $balanceObj = simplexml_load_string($balanceXml);
-        
+
             $openingBalance = 0;
             $closingBalance = 0;
 
@@ -661,14 +681,15 @@ class OwnerController extends Controller
                 ->toArray();
 
             $summary = [
-                'sale'     => collect($vouchers)->sum('debit'),
+                'sale' => collect($vouchers)->sum('debit'),
                 'receipts' => collect($vouchers)->sum('credit'),
             ];
 
-           if ($under === "Sundry Debtors") {
+            if ($under === "Sundry Debtors") {
                 // Sales Tab - sirf Sales vouchers, debit side
                 $primaryVouchers = collect($vouchers)
-                    ->filter(fn($item) =>
+                    ->filter(
+                        fn($item) =>
                         strtolower(trim($item['mapped_type'])) === 'sales'
                         && ($item['debit'] ?? 0) > 0
                     )
@@ -685,7 +706,8 @@ class OwnerController extends Controller
 
                 // Others Tab - saare Debit entries jo Sales nahi hain
                 $journalVouchers = collect($vouchers)
-                    ->filter(fn($item) =>
+                    ->filter(
+                        fn($item) =>
                         strtolower(trim($item['mapped_type'])) !== 'sales'
                         && ($item['debit'] ?? 0) > 0
                     )
@@ -693,7 +715,7 @@ class OwnerController extends Controller
                     ->values()
                     ->toArray();
 
-                $totalSales  = collect($primaryVouchers)->sum('debit');
+                $totalSales = collect($primaryVouchers)->sum('debit');
                 $totalOthers = collect($journalVouchers)->sum('debit');
                 $totalCredit = collect($secondaryVouchers)->sum('credit');
 
@@ -766,23 +788,54 @@ class OwnerController extends Controller
                 }
 
                 $totalDebit = $totalSales + $totalOthers;
-                
+
                 $summary = [
-                    'sale'     => $totalDebit,
+                    'sale' => $totalDebit,
                     'receipts' => $totalCredit,
-                    'pending'  => $pendingAmount,
+                    'pending' => $pendingAmount,
                 ];
 
-                $primaryLabel   = 'Total Debit';
+                $primaryLabel = 'Total Debit';
                 $secondaryLabel = 'Total Credit';
 
-                $primaryVouchers = $sales;
-                $journalVouchers = $others;
+                if (request('fy') == 'last') {
+                    $primaryVouchers = collect($sales)
+                        ->filter(fn($v) => $v['pending'] > 0)
+                        ->map(function ($v) {
+
+                            $v['original_amount'] = $v['debit'];
+                            $v['pending_amount'] = $v['pending'];
+
+                            return $v;
+
+                        })
+                        ->values()
+                        ->toArray();
+
+                    $journalVouchers = collect($others)
+                        ->filter(fn($v) => $v['pending'] > 0)
+                        ->map(function ($v) {
+
+                            $v['original_amount'] = $v['debit'];
+                            $v['pending_amount'] = $v['pending'];
+
+                            return $v;
+
+                        })
+                        ->values()
+                        ->toArray();
+
+                    $secondaryVouchers = [];
+                } else {
+                    $primaryVouchers = $sales;
+                    $journalVouchers = $others;
+                }
 
             } elseif ($under === "Sundry Creditors") {
                 // Purchase Tab - sirf Purchase vouchers, credit side
                 $primaryVouchers = collect($vouchers)
-                    ->filter(fn($item) =>
+                    ->filter(
+                        fn($item) =>
                         strtolower(trim($item['mapped_type'])) === 'purchase'
                         && ($item['credit'] ?? 0) > 0
                     )
@@ -799,7 +852,8 @@ class OwnerController extends Controller
 
                 // Others Tab - saare Credit entries jo Purchase nahi hain
                 $journalVouchers = collect($vouchers)
-                    ->filter(fn($item) =>
+                    ->filter(
+                        fn($item) =>
                         strtolower(trim($item['mapped_type'])) !== 'purchase'
                         && ($item['credit'] ?? 0) > 0
                     )
@@ -808,8 +862,8 @@ class OwnerController extends Controller
                     ->toArray();
 
                 $totalPurchase = collect($primaryVouchers)->sum('credit');
-                $totalOthers   = collect($journalVouchers)->sum('credit');
-                $totalDebit    = collect($secondaryVouchers)->sum('debit');
+                $totalOthers = collect($journalVouchers)->sum('credit');
+                $totalDebit = collect($secondaryVouchers)->sum('debit');
 
                 // Oldest first — Others
                 $others = collect($journalVouchers)
@@ -875,27 +929,58 @@ class OwnerController extends Controller
 
                 $totalCredit = $totalPurchase + $totalOthers;
                 $summary = [
-                    'sale'     => $totalCredit,
+                    'sale' => $totalCredit,
                     'receipts' => $totalDebit,
-                    'pending'  => $pendingAmount,
+                    'pending' => $pendingAmount,
                 ];
 
-                $primaryLabel   = 'Total Credit';
+                $primaryLabel = 'Total Credit';
                 $secondaryLabel = 'Total Debit';
 
                 $primaryVouchers = $purchases->toArray();
                 $journalVouchers = $others->toArray();
+
+
+                if ($fy == 'last') {
+
+                    $primaryVouchers = $purchases
+                        ->filter(fn($v) => $v['pending'] > 0)
+                        ->map(function ($v) {
+                            $v['credit'] = $v['pending'];
+                            return $v;
+                        })
+                        ->values()
+                        ->toArray();
+
+                    $journalVouchers = $others
+                        ->filter(fn($v) => $v['pending'] > 0)
+                        ->map(function ($v) {
+                            $v['credit'] = $v['pending'];
+                            return $v;
+                        })
+                        ->values()
+                        ->toArray();
+
+                    $secondaryVouchers = [];
+
+                    $summary['sale'] =
+                        collect($primaryVouchers)->sum('credit')
+                        + collect($journalVouchers)->sum('credit');
+
+                    $summary['receipts'] = 0;
+                    $summary['pending'] = $summary['sale'];
+                }
             } else {
-                $primaryVouchers   = [];
+                $primaryVouchers = [];
                 $secondaryVouchers = [];
-                $journalVouchers   = [];
-                $primaryLabel      = 'Primary';
-                $secondaryLabel    = 'Secondary';
+                $journalVouchers = [];
+                $primaryLabel = 'Primary';
+                $secondaryLabel = 'Secondary';
 
                 $summary = [
-                    'sale'     => 0,
+                    'sale' => 0,
                     'receipts' => 0,
-                    'pending'  => 0,
+                    'pending' => 0,
                 ];
             }
 
@@ -920,7 +1005,7 @@ class OwnerController extends Controller
             );
 
         } catch (\Throwable $e) {
-            \Log::error(
+            Log::error(
                 'Ledger Voucher Error',
                 [
                     'message' => $e->getMessage(),
@@ -935,6 +1020,7 @@ class OwnerController extends Controller
             );
         }
     }
+
 
 
 
@@ -975,7 +1061,9 @@ class OwnerController extends Controller
             }
         }
 
-        $savedMappings = VoucherMapping::pluck('mapped_to', 'voucher_type')->toArray();
+        $savedMappings = VoucherMapping::where('company', $company)
+            ->pluck('mapped_to', 'voucher_type')
+            ->toArray();
 
         return view(
             'owner.tally.voucher-mappings',
@@ -996,7 +1084,7 @@ class OwnerController extends Controller
 
             VoucherMapping::updateOrCreate(
                 [
-                    'company'      => $request->company,
+                    'company' => $request->company,
                     'voucher_type' => $voucherType
                 ],
                 [
@@ -1007,4 +1095,112 @@ class OwnerController extends Controller
 
         return back()->with('success', 'Voucher Mapping Saved Successfully.');
     }
+
+
+
+
+    public function asignLedgers($company)
+    {
+        try {
+
+            $company = urldecode($company);
+
+            $xml = $this->tally->getLedgers($company);
+
+            // Remove invalid XML entities like &#4;
+            $xml = preg_replace('/&#x?0*4;?/i', '', $xml);
+            $xml = preg_replace('/&#[0-8];|&#1[0-9];|&#2[0-9];|&#3[0-1];/', '', $xml);
+
+            // Remove control characters
+            $xml = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', $xml);
+
+            libxml_use_internal_errors(true);
+
+            $xmlObj = simplexml_load_string($xml);
+
+            if ($xmlObj === false) {
+                foreach (libxml_get_errors() as $error) {
+                    dump($error->message);
+                }
+            }
+
+            $xmlObj = simplexml_load_string($xml);
+
+            $ledgers = [];
+
+            if ($xmlObj) {
+
+                $nodes = $xmlObj->xpath("//*[local-name()='LEDGER']");
+
+                if ($nodes) {
+
+                    foreach ($nodes as $ledger) {
+
+                        $name = (string) ($ledger['NAME'] ?? '');
+                        $under = (string) ($ledger->PARENT ?? '');
+
+                        // Sirf Sundry Debtors aur Sundry Creditors
+                        if (
+                            in_array(
+                                trim($under),
+                                ['Sundry Debtors', 'Sundry Creditors']
+                            )
+                        ) {
+                            $ledgers[] = [
+                                'name' => $name,
+                                'under' => $under,
+                            ];
+                        }
+                    }
+                }
+            }
+
+            $assignedLedgers = LedgerCollector::leftJoin('rms_collectors', 'rms_collectors.id', '=', 'rms_ledger_collectors.collector_id')
+                ->where('rms_ledger_collectors.company', $company)
+                ->select(
+                    'rms_ledger_collectors.ledger_name',
+                    'rms_ledger_collectors.collector_id',
+                    'rms_collectors.name as collector_name'
+                )
+                ->get()
+                ->keyBy('ledger_name');
+
+
+            return view(
+                'owner.tally.ledgers-assign',
+                compact('company', 'ledgers', 'assignedLedgers')
+            );
+
+        } catch (\Exception $e) {
+            dd($e->getMessage());
+        }
+    }
+
+
+    public function assignLedgers(Request $request)
+    {
+        $request->validate([
+            'collector_id' => 'required',
+            'ledgers' => 'required|array'
+        ]);
+
+        foreach ($request->ledgers as $item) {
+
+            $ledger = json_decode($item, true);
+
+            LedgerCollector::updateOrCreate(
+                [
+                    'company' => $request->company,
+                    'ledger_name' => $ledger['name'],
+                ],
+                [
+                    'ledger_under' => $ledger['under'],
+                    'collector_id' => $request->collector_id,
+                ]
+            );
+        }
+
+        return back()->with('success', 'Collector assigned successfully.');
+    }
+
 }
