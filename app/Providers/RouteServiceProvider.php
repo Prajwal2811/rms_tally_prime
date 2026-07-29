@@ -41,6 +41,12 @@ class RouteServiceProvider extends ServiceProvider
 
             Route::middleware('web')
                 ->group(base_path('routes/owner.php'));
+
+            Route::middleware('web')
+                ->group(base_path('routes/accountant.php'));
+
+            Route::middleware('web')
+                ->group(base_path('routes/collector.php'));
         });
     }
 

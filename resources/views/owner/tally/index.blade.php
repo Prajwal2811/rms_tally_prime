@@ -142,11 +142,11 @@
 													Voucher Mapping
 												</a>
 
-												<a href="{{ route('owner.tally.company.ledgers-assign', urlencode($company['name'])) }}"
+												{{-- <a href="{{ route('owner.tally.company.ledgers-assign', urlencode($company['name'])) }}"
 												class="btn btn-sm btn-info text-white">
 													<i class="fas fa-link"></i>
 													Ledger Assign
-												</a>
+												</a> --}}
 
 											</div>
 

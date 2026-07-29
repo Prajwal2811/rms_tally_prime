@@ -143,3 +143,6 @@ Route::prefix('owner')->middleware(['auth:owner', 'owner.subscription'])->group(
         Route::get('/ledgers-list', [OwnerController::class, 'ledgers'])->name('owner.ledgers.index');
 
     });
+
+
+

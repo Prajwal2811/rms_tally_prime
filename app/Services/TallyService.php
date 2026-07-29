@@ -135,27 +135,154 @@ class TallyService
         );
     }
 
-    public function getLedgerVouchers(
-            string $company,
-            string $ledgerName,
-            $fromDate = null,
-            $toDate = null
-        ) {
-            $company = htmlspecialchars($company, ENT_XML1);
-            $ledgerName = htmlspecialchars($ledgerName, ENT_XML1);
+    public function getLedgerVoucherss(string $company, string $ledgerName, ?string $fromDate = null, ?string $toDate = null)
+    {
+        $company = htmlspecialchars($company, ENT_XML1);
+        $ledgerName = htmlspecialchars($ledgerName, ENT_XML1);
+        $ledgerNameUpper = htmlspecialchars(mb_strtoupper($ledgerName), ENT_XML1);
 
-            $dateFilter = '';
+        $fromDate = $fromDate ?: '20000401';
+        $toDate = $toDate ?: date('Ymd', strtotime('+2 years'));
 
-            if ($fromDate && $toDate) {
-                $dateFilter = <<<XML
-            <SYSTEM TYPE="Formulae" NAME="DateFilter"><![CDATA[
-                \$\$IsBetween:\$Date:"{$fromDate}":"{$toDate}"
+        $xml = <<<XML
+        <ENVELOPE>
+            <HEADER>
+                <VERSION>1</VERSION>
+                <TALLYREQUEST>EXPORT</TALLYREQUEST>
+                <TYPE>COLLECTION</TYPE>
+                <ID>Ledger Vouchers</ID>
+            </HEADER>
 
-            ]]></SYSTEM>
-            XML;
-                }
+            <BODY>
+                <DESC>
 
-                $xml = <<<XML
+                    <STATICVARIABLES>
+                        <SVCURRENTCOMPANY>{$company}</SVCURRENTCOMPANY>
+                        <SVEXPORTFORMAT>XML</SVEXPORTFORMAT>
+                        <SVFROMDATE>{$fromDate}</SVFROMDATE>
+                        <SVTODATE>{$toDate}</SVTODATE>
+                    </STATICVARIABLES>
+
+                    <TDL>
+                        <TDLMESSAGE>
+
+                            <COLLECTION NAME="Ledger Vouchers">
+                                <TYPE>Voucher</TYPE>
+                                <FETCH>
+                                    DATE,
+                                    VOUCHERNUMBER,
+                                    VOUCHERTYPENAME,
+                                    PARTYLEDGERNAME,
+                                    NARRATION,
+                                    MASTERID,
+                                    ALLLEDGERENTRIES.LIST.LEDGERNAME,
+                                    ALLLEDGERENTRIES.LIST.AMOUNT,
+                                    LEDGERENTRIES.LIST.LEDGERNAME,
+                                    LEDGERENTRIES.LIST.AMOUNT
+                                </FETCH>
+                            </COLLECTION>
+
+                            <COLLECTION NAME="Ledger Balance">
+                                <TYPE>Ledger</TYPE>
+                                <FILTER>LedgerNameFilter</FILTER>
+                                <FETCH>
+                                    NAME,
+                                    OPENINGBALANCE,
+                                    CLOSINGBALANCE
+                                </FETCH>
+                            </COLLECTION>
+
+                           <SYSTEM TYPE="Formulae" NAME="LedgerNameFilter">\$\$Upper:\$Name = "{$ledgerNameUpper}"</SYSTEM>
+
+                        </TDLMESSAGE>
+                    </TDL>
+
+                </DESC>
+            </BODY>
+        </ENVELOPE>
+    XML;
+
+        return $this->request($xml);
+    }
+
+
+    public function getLedgerDetailss($company, $ledgerName, $fromDate = null, $toDate = null)
+    {
+        $company = htmlspecialchars($company, ENT_XML1);
+        $ledgerName = htmlspecialchars($ledgerName, ENT_XML1);
+
+        $dateVars = '';
+        if ($fromDate && $toDate) {
+            $dateVars = <<<XML
+
+                    <SVFROMDATE>{$fromDate}</SVFROMDATE>
+                    <SVTODATE>{$toDate}</SVTODATE>
+    XML;
+        }
+
+        $xml = <<<XML
+    <ENVELOPE>
+
+        <HEADER>
+            <VERSION>1</VERSION>
+            <TALLYREQUEST>EXPORT</TALLYREQUEST>
+            <TYPE>COLLECTION</TYPE>
+            <ID>LedgerDetails</ID>
+        </HEADER>
+
+        <BODY>
+
+            <DESC>
+
+                <STATICVARIABLES>
+                    <SVCURRENTCOMPANY>{$company}</SVCURRENTCOMPANY>
+                    <SVEXPORTFORMAT>XML</SVEXPORTFORMAT>{$dateVars}
+                </STATICVARIABLES>
+
+                <TDL>
+
+                    <TDLMESSAGE>
+
+                        <COLLECTION NAME="LedgerDetails">
+
+                            <TYPE>Ledger</TYPE>
+
+                            <FILTER>LedgerFilter</FILTER>
+
+                            <FETCH>
+                                NAME,
+                                OPENINGBALANCE,
+                                CLOSINGBALANCE
+                            </FETCH>
+
+                        </COLLECTION>
+
+                        <SYSTEM TYPE="Formulae" NAME="LedgerFilter">
+                            \$Name = "{$ledgerName}"
+                        </SYSTEM>
+
+                    </TDLMESSAGE>
+
+                </TDL>
+
+            </DESC>
+
+        </BODY>
+
+    </ENVELOPE>
+    XML;
+
+        return $this->request($xml);
+    }
+
+
+
+    public function getLedgerVouchers(string $company, string $ledgerName)
+    {
+        $company = htmlspecialchars($company, ENT_XML1);
+        $ledgerName = htmlspecialchars($ledgerName, ENT_XML1);
+
+        $xml = <<<XML
             <ENVELOPE>
                 <HEADER>
                     <VERSION>1</VERSION>
@@ -176,8 +303,8 @@ class TallyService
                             <TDLMESSAGE>
 
                                 <COLLECTION NAME="Ledger Vouchers">
+
                                     <TYPE>Voucher</TYPE>
-                                    <FILTERS>DateFilter</FILTERS>
 
                                     <FETCH>
                                         DATE,
@@ -194,7 +321,104 @@ class TallyService
 
                                 </COLLECTION>
 
-                                {$dateFilter}
+                            </TDLMESSAGE>
+                        </TDL>
+
+                    </DESC>
+                </BODY>
+            </ENVELOPE>
+            XML;
+
+
+        return $this->request($xml);
+    }
+
+
+    public function getLedgerDetails($company, $ledgerName)
+    {
+        $company = htmlspecialchars($company, ENT_XML1);
+        $ledgerName = htmlspecialchars($ledgerName, ENT_XML1);
+
+        $xml = <<<XML
+                <ENVELOPE>
+                <HEADER>
+                <VERSION>1</VERSION>
+                <TALLYREQUEST>EXPORT</TALLYREQUEST>
+                <TYPE>COLLECTION</TYPE>
+                <ID>LedgerDetails</ID>
+                </HEADER>
+
+                <BODY>
+
+                <DESC>
+
+                    <STATICVARIABLES>
+                        <SVCURRENTCOMPANY>{$company}</SVCURRENTCOMPANY>
+                        <SVEXPORTFORMAT>XML</SVEXPORTFORMAT>
+                    </STATICVARIABLES>
+
+                    <TDL>
+
+                        <TDLMESSAGE>
+
+                            <COLLECTION NAME="LedgerDetails">
+
+                                <TYPE>Ledger</TYPE>
+
+                                <FILTER>LedgerFilter</FILTER>
+
+                                <FETCH>
+                                    NAME,
+                                    OPENINGBALANCE,
+                                    CLOSINGBALANCE
+                                </FETCH>
+
+                            </COLLECTION>
+
+                            <SYSTEM TYPE="Formulae" NAME="LedgerFilter">
+                                \$Name = "{$ledgerName}"
+                            </SYSTEM>
+
+                        </TDLMESSAGE>
+
+                    </TDL>
+
+                </DESC>
+
+                </BODY>
+
+                </ENVELOPE>
+            XML;
+
+        return $this->request($xml);
+    }
+
+
+    public function getVoucherTypes(string $company)
+    {
+        $xml = <<<XML
+            <ENVELOPE>
+                <HEADER>
+                    <VERSION>1</VERSION>
+                    <TALLYREQUEST>EXPORT</TALLYREQUEST>
+                    <TYPE>COLLECTION</TYPE>
+                    <ID>Voucher Type Collection</ID>
+                </HEADER>
+
+                <BODY>
+                    <DESC>
+                        <STATICVARIABLES>
+                            <SVCURRENTCOMPANY>{$company}</SVCURRENTCOMPANY>
+                            <SVEXPORTFORMAT>\$\$SysName:XML</SVEXPORTFORMAT>
+                        </STATICVARIABLES>
+
+                        <TDL>
+                            <TDLMESSAGE>
+
+                                <COLLECTION NAME="Voucher Type Collection">
+                                    <TYPE>Voucher Type</TYPE>
+                                    <FETCH>Name</FETCH>
+                                </COLLECTION>
 
                             </TDLMESSAGE>
                         </TDL>
@@ -204,107 +428,8 @@ class TallyService
             </ENVELOPE>
             XML;
 
-                return $this->request($xml);
-            }
-
-    public function getLedgerDetails($company, $ledgerName)
-    {
-        $company = htmlspecialchars($company, ENT_XML1);
-        $ledgerName = htmlspecialchars($ledgerName, ENT_XML1);
-
-        $xml = <<<XML
-<ENVELOPE>
-
-    <HEADER>
-        <VERSION>1</VERSION>
-        <TALLYREQUEST>EXPORT</TALLYREQUEST>
-        <TYPE>COLLECTION</TYPE>
-        <ID>LedgerDetails</ID>
-    </HEADER>
-
-    <BODY>
-
-        <DESC>
-
-            <STATICVARIABLES>
-                <SVCURRENTCOMPANY>{$company}</SVCURRENTCOMPANY>
-                <SVEXPORTFORMAT>XML</SVEXPORTFORMAT>
-            </STATICVARIABLES>
-
-            <TDL>
-
-                <TDLMESSAGE>
-
-                    <COLLECTION NAME="LedgerDetails">
-
-                        <TYPE>Ledger</TYPE>
-
-                        <FILTER>LedgerFilter</FILTER>
-
-                        <FETCH>
-                            NAME,
-                            OPENINGBALANCE,
-                            CLOSINGBALANCE
-                        </FETCH>
-
-                    </COLLECTION>
-
-                    <SYSTEM TYPE="Formulae" NAME="LedgerFilter">
-                        \$Name = "{$ledgerName}"
-                    </SYSTEM>
-
-                </TDLMESSAGE>
-
-            </TDL>
-
-        </DESC>
-
-    </BODY>
-
-</ENVELOPE>
-XML;
-
         return $this->request($xml);
     }
-
-
-    public function getVoucherTypes(string $company)
-{
-    $xml = <<<XML
-<ENVELOPE>
-    <HEADER>
-        <VERSION>1</VERSION>
-        <TALLYREQUEST>EXPORT</TALLYREQUEST>
-        <TYPE>COLLECTION</TYPE>
-        <ID>Voucher Type Collection</ID>
-    </HEADER>
-
-    <BODY>
-        <DESC>
-            <STATICVARIABLES>
-                <SVCURRENTCOMPANY>{$company}</SVCURRENTCOMPANY>
-                <SVEXPORTFORMAT>\$\$SysName:XML</SVEXPORTFORMAT>
-            </STATICVARIABLES>
-
-            <TDL>
-                <TDLMESSAGE>
-
-                    <COLLECTION NAME="Voucher Type Collection">
-                        <TYPE>Voucher Type</TYPE>
-                        <FETCH>Name</FETCH>
-                    </COLLECTION>
-
-                </TDLMESSAGE>
-            </TDL>
-
-        </DESC>
-    </BODY>
-</ENVELOPE>
-XML;
-
-
-    return $this->request($xml);
-}
 
 
 

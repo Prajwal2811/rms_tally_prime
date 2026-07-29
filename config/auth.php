@@ -48,6 +48,14 @@ return [
             'driver' => 'session',
             'provider' => 'owners',
         ],
+        'accountant' => [
+            'driver' => 'session',
+            'provider' => 'accountants',
+        ],
+        'collector' => [
+            'driver' => 'session',
+            'provider' => 'collectors',
+        ],
     ],
 
     /*
@@ -79,6 +87,14 @@ return [
         'owners' => [
             'driver' => 'eloquent',
             'model' => App\Models\Owner::class,
+        ],
+        'accountants' => [
+            'driver' => 'eloquent',
+            'model' => App\Models\Accountant::class,
+        ],
+        'collectors' => [
+            'driver' => 'eloquent',
+            'model' => App\Models\Collector::class,
         ],
 
         // 'users' => [

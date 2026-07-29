@@ -58,7 +58,18 @@ class Kernel extends HttpKernel
 
         'owner.auth' => \App\Http\Middleware\OwnerAuthenticate::class,
         'owner.guest' => \App\Http\Middleware\OwnerRedirectIfAuthenticated::class,
-        'owner.subscription' => \App\Http\Middleware\CheckOwnerSubscription::class,        
+        'owner.subscription' => \App\Http\Middleware\CheckOwnerSubscription::class,   
+        
+        
+        'accountant.auth' => \App\Http\Middleware\AccountantAuthenticate::class,
+        'accountant.guest' => \App\Http\Middleware\AccountantRedirectIfAuthenticated::class,
+        'accountant.subscription' => \App\Http\Middleware\CheckAccountantSubscription::class, 
+        
+
+        'collector.auth' => \App\Http\Middleware\CollectorAuthenticate::class,
+        'collector.guest' => \App\Http\Middleware\CollectorRedirectIfAuthenticated::class,
+        'collector.subscription' => \App\Http\Middleware\CheckCollectorSubscription::class, 
+
         
         'auth' => \App\Http\Middleware\Authenticate::class,
         'auth.basic' => \Illuminate\Auth\Middleware\AuthenticateWithBasicAuth::class,

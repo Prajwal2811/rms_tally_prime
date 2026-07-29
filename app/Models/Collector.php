@@ -28,4 +28,6 @@ class Collector extends Authenticatable
     {
         return $this->belongsTo(Accountant::class, 'accountant_id');
     }
+
+    
 }

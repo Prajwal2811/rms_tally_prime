@@ -2,12 +2,13 @@
 
 namespace App\Models;
 
+use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
+use Illuminate\Notifications\Notifiable;
 
-class Accountant extends Model
+class Accountant extends Authenticatable
 {
-    use HasFactory;
+    use HasFactory, Notifiable;
 
     protected $table = 'rms_accountants';
 
@@ -19,16 +20,22 @@ class Accountant extends Model
         'address',
         'password',
         'pass',
-        'status'
+        'status',
     ];
 
     protected $hidden = [
         'password',
-        'pass'
+        'pass',
+        'remember_token',
     ];
 
     public function collectors()
     {
         return $this->hasMany(Collector::class, 'accountant_id');
+    }
+
+    public function owner()
+    {
+        return $this->belongsTo(Owner::class, 'owner_id');
     }
 }
